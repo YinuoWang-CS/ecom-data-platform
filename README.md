@@ -1,113 +1,119 @@
-# 电商数据平台：批处理 + 实时流处理
+# E-commerce Data Platform: Batch and Real-time Streaming
 
-用巴西电商 Olist 的 10 万个真实订单，搭建一个小型数据平台。每一步都有数据检查，重复运行也不会出错。
+English | [中文](README.zh-CN.md)
 
-它回答的业务问题：**订单晚到，会让客户多不满意？责任在谁？**
+A small data platform built on 100,000 real orders from Olist, a Brazilian e-commerce company. Every step checks the data, and running it again does no harm.
 
-[![物流看板](docs/images/dashboard.png)](https://public.tableau.com/app/profile/wang.yinuo7564/viz/olist_delivery_17981198865850/sheet0)
+The business question: **how unhappy does a late order make a customer, and who is responsible?**
 
-👉 [在 Tableau Public 打开这个看板](https://public.tableau.com/app/profile/wang.yinuo7564/viz/olist_delivery_17981198865850/sheet0)，点地图上的一个州，其他图会跟着变。
+[![Delivery dashboard](docs/images/dashboard.png)](https://public.tableau.com/app/profile/wang.yinuo7564/viz/olist_delivery_17981198865850/sheet0)
 
-**技术：** Spark（批处理和 Structured Streaming）· Kafka · Airflow · dbt · PostgreSQL · Grafana · Tableau · Docker Compose · GitHub Actions · Python · SQL
+👉 [Open the dashboard on Tableau Public](https://public.tableau.com/app/profile/wang.yinuo7564/viz/olist_delivery_17981198865850/sheet0). Click a state on the map and the other charts follow.
 
-## 架构
+**Tech:** Spark (batch and Structured Streaming) · Kafka · Airflow · dbt · PostgreSQL · Grafana · Tableau · Docker Compose · GitHub Actions · Python · SQL
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph 批处理：每月一次，由 Airflow 调度
-        A[9 张 CSV] --> B[Spark 清洗]
-        B -->|不合格的数据| Q[隔离区]
-        B --> C[Parquet<br/>按月分区]
-        C -->|COPY| D[(PostgreSQL<br/>raw 层)]
+    subgraph batch["Batch: once a month, scheduled by Airflow"]
+        A[9 CSV files] --> B[Spark cleaning]
+        B -->|bad records| Q[Quarantine]
+        B --> C[Parquet<br/>partitioned by month]
+        C -->|COPY| D[(PostgreSQL<br/>raw layer)]
         D --> E[dbt<br/>staging → marts]
         E --> T[Tableau]
     end
-    subgraph 流处理：一直运行
-        R[订单事件重放] --> K[[Kafka]]
+    subgraph streaming["Streaming: always running"]
+        R[Order event replay] --> K[[Kafka]]
         K --> S[Spark Structured<br/>Streaming]
-        S -->|坏消息| X[死信表]
-        S -->|upsert| P[(PostgreSQL<br/>stream 层)]
-        P --> G[Grafana 实时看板]
+        S -->|bad messages| X[Dead-letter table]
+        S -->|upsert| P[(PostgreSQL<br/>stream layer)]
+        P --> G[Grafana live dashboard]
     end
-    D -. 对账 .- P
+    D -. reconciliation .- P
 ```
 
-## 主要结果
+## Main results
 
-**业务**
+**Business**
 
-| 发现 | 数字 |
+| Finding | Numbers |
 |---|---|
-| 晚到严重影响评分 | 准时 4.29 分，晚到 2.27 分 |
-| 少数晚到订单带来大量差评 | 6.8% 的订单晚到，却占了 32% 的差评 |
-| 晚 3 天是分界线 | 晚 1–3 天：3.29 分；晚 4–7 天：2.10 分 |
-| 问题主要在物流，不在卖家 | 72% 的晚到订单，卖家是准时发货的 |
-| 里约（RJ）有异常 | 距离和其他州差不多，晚到率 12.1%，圣保罗只有 4.5% |
+| Late delivery hurts ratings badly | 4.29 stars on time, 2.27 stars late |
+| A few late orders bring many bad reviews | 6.8% of orders are late, but they make up 32% of bad reviews |
+| 3 days late is the tipping point | 1–3 days late: 3.29 stars; 4–7 days late: 2.10 stars |
+| The problem is mostly logistics, not sellers | In 72% of late orders the seller shipped on time |
+| Rio de Janeiro (RJ) stands out | It is not especially far, yet 12.1% of its orders are late; São Paulo has 4.5% |
 
-![晚到天数和评分](figures/fig1_late_vs_score.png)
+![Rating by days early or late](figures/fig1_late_vs_score.png)
 
-![各州距离和晚到率](figures/fig3_state_distance_late.png)
+*Average rating by how many days early (blue) or late (orange) an order arrived. Chart labels are in Chinese.*
 
-**工程**
+![Distance and late rate by state](figures/fig3_state_distance_late.png)
 
-| 设计 | 实测 |
+*Each circle is a state: distance from seller to customer (x) against late rate (y). Bigger circles have more orders. Chart labels are in Chinese.*
+
+**Engineering**
+
+| Design | Measured |
 |---|---|
-| 流处理和批处理对账 | 2,979 个订单、407,169.06 雷亚尔，完全一致（故意加了 2% 重复、3% 迟到、0.5% 坏消息） |
-| 水位线（最多等迟到数据多久） | 等 10 分钟丢 8 单，30 分钟丢 1 单，60 分钟以上不丢 |
-| 按月分区，不按天 | 文件从 634 个降到 25 个，读取从 4.55 秒降到 0.22 秒 |
-| 用 COPY 写数据库 | 5 万行：逐行 INSERT 2.94 秒，COPY 0.02 秒 |
-| 测试 | dbt 20 个数据测试 + 5 个单元测试，Python 17 个单元测试。故意把规则改错 19 处来检查测试：原来只能发现 8 处，补了测试以后全部能发现 |
+| Streaming results reconciled with batch | 2,979 orders and R$407,169.06 match exactly (with 2% duplicates, 3% late events and 0.5% bad messages added on purpose) |
+| Watermark (how long to wait for late data) | Waiting 10 minutes drops 8 orders, 30 minutes drops 1, 60 minutes or more drops none |
+| Partition by month, not by day | Files went from 634 to 25; read time went from 4.55 s to 0.22 s |
+| Writing to the database with COPY | 50,000 rows: 2.94 s with row-by-row INSERT, 0.02 s with COPY |
+| Tests | 20 dbt data tests, 5 dbt unit tests and 17 Python unit tests. I broke the rules on purpose in 19 places to check the tests: at first they caught only 8, and after adding tests they catch all of them |
 
-**数据质量检查发现的真实问题**
+**A real problem found by the data quality checks**
 
-客户表的邮编丢了开头的 0（`09790` 变成 `9790`），导致 24,266 个客户（24%）找不到坐标，而且几乎全在圣保罗市和周边。补零以后只剩 280 个。
+Zip codes in the customer table had lost their leading zero (`09790` became `9790`). Because of this, 24,266 customers (24%) had no coordinates, almost all of them in or around the city of São Paulo. After adding the zero back, only 280 were left.
 
-## 怎么运行
+## How to run
 
-需要：Docker Desktop、Java 21、[uv](https://docs.astral.sh/uv/)（管理 Python 环境）。
+You need Docker Desktop, Java 21 and [uv](https://docs.astral.sh/uv/) (to manage the Python environment).
 
 ```bash
-make setup      # 安装依赖
-make up         # 启动 PostgreSQL、Kafka、Grafana
-make batch      # 批处理：下载 → 清洗 → 入库 → 建模和测试
-make report     # 业务图表、Tableau 数据和工作簿
+make setup      # install dependencies
+make up         # start PostgreSQL, Kafka and Grafana
+make batch      # batch: download → clean → load → model and test
+make report     # business charts, Tableau data and workbook
 ```
 
-实时部分，需要两个终端：
+The real-time part needs two terminals:
 
 ```bash
-make stream     # 终端 1：启动流处理
-make replay     # 终端 2：重放 2017 年黑色星期五那一周的订单
+make stream     # terminal 1: start stream processing
+make replay     # terminal 2: replay the orders of Black Friday week 2017
 ```
 
-打开 http://localhost:3000 看 Grafana 看板，最后用 `make reconcile` 对账。
+Open http://localhost:3000 to watch the Grafana dashboard, then run `make reconcile` to check the totals.
 
-其他：`make airflow` 启动调度，`make test` 运行测试。
+Also: `make airflow` starts the scheduler and `make test` runs the tests.
 
-## 文件说明
+## Files
 
-| 位置 | 内容 |
+| Location | Content |
 |---|---|
-| `pipeline/transforms.py` | 清洗规则，每条都有测试 |
-| `pipeline/clean.py`、`load.py` | Spark 清洗，幂等写入数据库 |
-| `pipeline/quality.py` | 数据质量报告，对不上账就让任务失败 |
-| `dbt/models/` | staging（3 个视图）和 marts（6 张表，包括增量模型和 SCD2 价格历史），`_unit_tests.yml` 用几行假数据检查公式 |
-| `stream/job.py` | 流处理：去重、水位线、按事件时间开窗、死信 |
-| `stream/experiment.py` | 水位线长度实验 |
-| `airflow/dags/` | 每月调度，自动重试和回填 |
-| `tableau/build_workbook.py` | 用代码生成 Tableau 工作簿 |
+| `pipeline/transforms.py` | Cleaning rules, each one tested |
+| `pipeline/clean.py`, `load.py` | Spark cleaning and idempotent database writes |
+| `pipeline/quality.py` | Data quality report; the job fails if the numbers do not add up |
+| `dbt/models/` | staging (3 views) and marts (6 tables, including an incremental model and SCD2 price history); `_unit_tests.yml` checks formulas with a few rows of fake data |
+| `stream/job.py` | Streaming: deduplication, watermark, event-time windows, dead letters |
+| `stream/experiment.py` | Experiment on watermark length |
+| `airflow/dags/` | Monthly schedule with automatic retries and backfill |
+| `tableau/build_workbook.py` | Builds the Tableau workbook from code |
 
-## 局限
+## Limitations
 
-- 数据只有 10 万单，用 pandas 也能处理。用 Spark 是为了练习能扩展到大数据的写法。
-- 实时事件由历史订单重放得到，重复、迟到和坏消息是故意加进去的。
-- 真实系统里，订单状态会不断更新，需要 CDC（变更数据捕获）；这里的原始数据是最终状态的快照。
-- 「距离」是直线距离，不是实际运输路线。
+- There are only 100,000 orders, which pandas could also handle. I used Spark to practise code that can scale to big data.
+- The real-time events are replayed from historical orders. Duplicates, late events and bad messages are added on purpose.
+- In a real system, order status keeps changing and needs CDC (change data capture). The source data here is a snapshot of the final state.
+- "Distance" is straight-line distance, not the real transport route.
 
-## 数据来源
+## Data source
 
-Olist 官方仓库 [work-at-olist-data](https://github.com/olist/work-at-olist-data)，MIT 许可。运行时自动下载，不包含在本仓库里。同一份数据也公开在 Kaggle（CC BY-NC-SA 4.0），看板按这个更严格的许可注明来源。
+[work-at-olist-data](https://github.com/olist/work-at-olist-data), Olist's official repository (MIT license). It is downloaded when you run the project and is not included here. The same data is also published on Kaggle (CC BY-NC-SA 4.0), and the dashboard credits the source under that stricter license.
 
-## 作者
+## Author
 
-王艺诺（Wang Yinuo） · [GitHub](https://github.com/YinuoWang-CS) · [LinkedIn](https://www.linkedin.com/in/wangyenak)
+Wang Yinuo · [GitHub](https://github.com/YinuoWang-CS) · [LinkedIn](https://www.linkedin.com/in/wangyenak)
