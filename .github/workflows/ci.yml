@@ -38,7 +38,7 @@ jobs:
           python -m pipeline.clean --reset
           python -m pipeline.load
       - name: dbt 建模和数据测试
-        run: cd dbt && dbt build --profiles-dir . --vars '{start: 2016-09, end: 2018-10}'
+        run: "cd dbt && dbt build --profiles-dir . --vars '{start: 2016-09, end: 2018-10}'"
       - name: 数据质量报告
         run: python -m pipeline.quality
       - name: 流处理，并和批处理对账
