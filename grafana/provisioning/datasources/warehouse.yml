@@ -1,0 +1,15 @@
+# Grafana 启动时自动添加的数据源，不用手动点
+apiVersion: 1
+datasources:
+  - name: 数据仓库
+    uid: warehouse
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: postgres:5432              # 容器之间用服务名互相访问，端口是容器里的 5432
+    user: ecom
+    secureJsonData:
+      password: ecom
+    jsonData:
+      database: ecom
+      sslmode: disable
+      postgresVersion: 1600

@@ -1,0 +1,48 @@
+# 每次推送代码，在一台干净的机器上从头跑一遍：测试 → 批处理 → 流处理 → 对账
+name: 数据管道
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    services:
+      postgres:                         # 临时的 PostgreSQL，跑完就删
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ecom
+          POSTGRES_PASSWORD: ecom
+          POSTGRES_DB: ecom
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ecom" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 单元测试
+        run: pytest -q
+      - name: 批处理（下载 → 清洗 → 入库）
+        run: |
+          python -m pipeline.download
+          python -m pipeline.clean --reset
+          python -m pipeline.load
+      - name: dbt 建模和数据测试
+        run: cd dbt && dbt build --profiles-dir . --vars '{start: 2016-09, end: 2018-10}'
+      - name: 数据质量报告
+        run: python -m pipeline.quality
+      - name: 流处理，并和批处理对账
+        run: |
+          python -m stream.replay --to files
+          python -m stream.job --source files --once --reset
+          python -m stream.reconcile

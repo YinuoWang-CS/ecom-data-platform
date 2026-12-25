@@ -1,0 +1,11 @@
+# 用 Python 3.12、Java 21 测试过。Intel 芯片的 Mac 也有现成的安装包
+pyspark==4.3.0
+dbt-core==1.12.8
+dbt-postgres==1.11.0
+psycopg[binary]==3.3.11
+confluent-kafka==2.16.2
+pandas==2.3.3
+pyarrow==27.0.0
+matplotlib==3.11.2
+tableauhyperapi==0.0.27579
+pytest==9.2.0

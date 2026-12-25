@@ -1,0 +1,13 @@
+# 连接数据库的信息。密码从环境变量读，没设置时用本地开发的默认值
+ecom:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('PG_HOST', 'localhost') }}"
+      port: "{{ env_var('PG_PORT', '5433') | int }}"
+      user: "{{ env_var('PG_USER', 'ecom') }}"
+      password: "{{ env_var('PG_PASSWORD', 'ecom') }}"
+      dbname: "{{ env_var('PG_DB', 'ecom') }}"
+      schema: dbt
+      threads: 4

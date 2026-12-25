@@ -1,0 +1,20 @@
+# dbt 项目设置
+name: ecom
+version: "1.0.0"
+profile: ecom
+
+flags:
+  send_anonymous_usage_stats: false    # 不向 dbt 公司发送使用统计
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+models:
+  ecom:
+    staging:
+      +schema: staging
+      +materialized: view        # 暂存层只是改名和整理，用视图就行，不占空间
+    marts:
+      +schema: marts
+      +materialized: table       # 给看板用的表，存成实体表，查询快

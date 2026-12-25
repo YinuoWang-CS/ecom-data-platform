@@ -1,0 +1,40 @@
+unit_tests:
+  - name: test_customer_is_a_person
+    description: 同一个人下两单，customer_id 不一样，customer_key 要一样；晚到几天只看日期，不看几点
+    model: stg_orders
+    given:
+      - input: source('raw', 'orders')
+        rows:
+          - { order_id: o1, customer_id: c1, purchased_at: 2018-01-01 10:00:00, delivered_at: 2018-01-10 23:00:00, promised_at: 2018-01-10 00:00:00 }
+          - { order_id: o2, customer_id: c2, purchased_at: 2018-02-01 10:00:00, delivered_at: 2018-02-11 01:00:00, promised_at: 2018-02-10 00:00:00 }
+      - input: source('raw', 'customers')
+        rows:
+          - { customer_id: c1, customer_unique_id: person }
+          - { customer_id: c2, customer_unique_id: person }
+    expect:
+      rows:
+        - { order_id: o1, customer_key: person, days_vs_promise: 0 }
+        - { order_id: o2, customer_key: person, days_vs_promise: 1 }
+
+  - name: test_distance
+    description: 在赤道上，经度差 1 度是 111.2 公里；邮编没有坐标时，距离是空值，但这一行还在
+    model: stg_order_items
+    given:
+      - input: source('raw', 'order_items')
+        rows:
+          - { order_id: o1, line_no: 1, product_id: p1, seller_id: s1 }
+          - { order_id: o2, line_no: 1, product_id: p1, seller_id: s1 }
+      - input: source('raw', 'products')
+        rows: [{ product_id: p1, category: toys }]
+      - input: source('raw', 'sellers')
+        rows: [{ seller_id: s1, zip: "00001", state: SP }]
+      - input: source('raw', 'orders')
+        rows: [{ order_id: o1, customer_id: c1 }, { order_id: o2, customer_id: c2 }]
+      - input: source('raw', 'customers')
+        rows: [{ customer_id: c1, zip: "00002" }, { customer_id: c2, zip: "99999" }]
+      - input: source('raw', 'zips')
+        rows: [{ zip: "00001", lat: 0, lng: 0 }, { zip: "00002", lat: 0, lng: 1 }]
+    expect:
+      rows:
+        - { order_id: o1, distance_km: "111.2" }
+        - { order_id: o2, distance_km: null }

@@ -1,0 +1,7 @@
+# 告诉 Grafana 去哪个文件夹找看板
+apiVersion: 1
+providers:
+  - name: ecom
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

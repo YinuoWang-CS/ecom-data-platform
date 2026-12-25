@@ -1,0 +1,5 @@
+watermark,batch_orders,stream_orders,batch_value,stream_value,different_windows,dead_letters,lost_orders
+10 minutes,2979,2971,407169.06,406073.09,8,13,8
+30 minutes,2979,2978,407169.06,407053.08,1,13,1
+60 minutes,2979,2979,407169.06,407169.06,0,13,0
+120 minutes,2979,2979,407169.06,407169.06,0,13,0

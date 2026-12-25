@@ -1,0 +1,17 @@
+# 数据和可以重新生成的文件，不上传
+data/
+tableau/data/
+spark-warehouse/
+metastore_db/
+derby.log
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+airflow/home/
+.venv/
+.venv-airflow/
+__pycache__/
+.pytest_cache/
+.DS_Store
+.env

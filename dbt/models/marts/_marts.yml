@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: 订单事实表，一单一行
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:              # 每个订单的客户，必须能在客户维度里找到
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: purchase_date
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: review_score
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+  - name: dim_customer
+    description: 客户维度，一个人一行
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+  - name: dim_date
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+  - name: dim_product_price
+    description: 商品价格历史（SCD2）
+  - name: mart_delivery_monthly
+    description: 物流月报，月 × 州
+  - name: mart_seller_scorecard
+    description: 卖家评分卡
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
