@@ -86,12 +86,17 @@ make replay     # 终端 2：重放 2017 年黑色星期五那一周的订单
 
 其他：`make airflow` 启动调度，`make test` 运行测试。
 
+### 在 Databricks 上运行清洗步骤
+
+`databricks/clean_on_databricks.ipynb` 用同样的清洗规则，在 Databricks 免费版（Serverless）上运行。原始文件放在 Volume，结果存成 Delta 表。6 个核对数字和本地运行完全一致，例如合格订单 99,433、没有位置的客户 280。把笔记本导入 Databricks，从上到下运行即可。
+
 ## 文件说明
 
 | 位置 | 内容 |
 |---|---|
 | `pipeline/transforms.py` | 清洗规则，每条都有测试 |
 | `pipeline/clean.py`、`load.py` | Spark 清洗，幂等写入数据库 |
+| `databricks/clean_on_databricks.ipynb` | Databricks 版的清洗步骤，结果存成 Delta 表 |
 | `pipeline/quality.py` | 数据质量报告，对不上账就让任务失败 |
 | `dbt/models/` | staging（3 个视图）和 marts（6 张表，包括增量模型和 SCD2 价格历史），`_unit_tests.yml` 用几行假数据检查公式 |
 | `stream/job.py` | 流处理：去重、水位线、按事件时间开窗、死信 |

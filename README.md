@@ -90,12 +90,17 @@ Open http://localhost:3000 to watch the Grafana dashboard, then run `make reconc
 
 Also: `make airflow` starts the scheduler and `make test` runs the tests.
 
+### Cleaning step on Databricks
+
+`databricks/clean_on_databricks.ipynb` runs the same cleaning rules on Databricks Free Edition (serverless). Raw files go to a Volume and results are saved as Delta tables. All six check totals match the local run, for example 99,433 valid orders and 280 customers without coordinates. Import the notebook into a workspace and run it from top to bottom.
+
 ## Files
 
 | Location | Content |
 |---|---|
 | `pipeline/transforms.py` | Cleaning rules, each one tested |
 | `pipeline/clean.py`, `load.py` | Spark cleaning and idempotent database writes |
+| `databricks/clean_on_databricks.ipynb` | The cleaning step on Databricks, with Delta tables (notes in Chinese) |
 | `pipeline/quality.py` | Data quality report; the job fails if the numbers do not add up |
 | `dbt/models/` | staging (3 views) and marts (6 tables, including an incremental model and SCD2 price history); `_unit_tests.yml` checks formulas with a few rows of fake data |
 | `stream/job.py` | Streaming: deduplication, watermark, event-time windows, dead letters |
